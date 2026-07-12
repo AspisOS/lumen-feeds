@@ -86,20 +86,22 @@
 #define KEY_TAB     '\t'
 
 /* ── Colors ───────────────────────────────────────────────────────────────
- * Reuse draw.h's dark palette. The compositor color-keys external window
- * pixels on exactly C_TERM_BG (0x000A0A14) for frosted glass, so a flat fill
- * of it would ghost -- every background here stays one step off the key.
- * Only the names below are NEW (not provided by draw.h). */
-#define FEEDS_BG    0x000E1420          /* window backdrop (off the C_TERM_BG key) */
-#define FEEDS_PANE  0x00121A28          /* pane body                          */
-#define FEEDS_HDRBG 0x00182233          /* pane header strip                  */
-#define FEEDS_BAR   0x001A2433          /* top bar                            */
-#define FEEDS_SEL   0x00305880          /* selection in a FOCUSED pane (==C_SEL_BG) */
-#define FEEDS_SEL_D 0x001E2C40          /* selection in an UNFOCUSED pane     */
-#define FEEDS_DIV   0x00283448          /* divider / borders                  */
-#define FEEDS_DOT   0x004488CC          /* unread accent dot (==C_ACCENT)     */
-#define FEEDS_DIM   0x00707C90          /* read / secondary text              */
-#define FEEDS_DIMR  0x008894A8          /* slightly brighter dim (dates)      */
+ * Mapped to the shared Glyph theme tokens so Feeds follows the light/dark
+ * switch AND the runtime accent picker like the rest of the suite. These were
+ * previously a private hardcoded palette that (a) stayed dark in light mode and
+ * (b) baked in the OLD blue accent (0x00305880 / 0x004488CC) that no longer
+ * matches the default indigo or any of the 8 accent presets. All tokens are
+ * safely off the frost color-key (0x000A0A14), so no ghosting. */
+#define FEEDS_BG    THEME_BG            /* window backdrop */
+#define FEEDS_PANE  THEME_SURFACE       /* pane body */
+#define FEEDS_HDRBG THEME_SURFACE_2     /* pane header strip */
+#define FEEDS_BAR   THEME_SURFACE_2     /* top bar */
+#define FEEDS_SEL   THEME_SELECTION     /* selection in a FOCUSED pane (accent) */
+#define FEEDS_SEL_D THEME_HOVER         /* selection in an UNFOCUSED pane (subtle) */
+#define FEEDS_DIV   THEME_BORDER        /* divider / borders */
+#define FEEDS_DOT   THEME_ACCENT        /* unread accent dot */
+#define FEEDS_DIM   THEME_TEXT_DIM      /* read / secondary text */
+#define FEEDS_DIMR  THEME_TEXT_DIM      /* dates (was a slightly-brighter dim) */
 /* draw.h provides: C_TEXT, C_SUBTLE, C_ACCENT, C_RED, C_TITLE_T, C_INPUT_BG,
  * C_INPUT_BD -- reused directly below. */
 
@@ -442,16 +444,21 @@ static void render_feeds_pane(void)
         int avail = (x + A.p1w - PAD) - tx - (cnt_w ? cnt_w + 10 : 0);
         char shown[STR_TITLE];
         ellipsize(shown, sizeof(shown), FS_FEED, name, avail);
-        uint32_t fg = (idx == A.feed_sel) ? C_TITLE_T
+        /* A focused-pane selection is filled with the accent, so its text must
+         * use the on-accent token; an unfocused selection sits on the subtle
+         * hover fill where the bright title text stays readable. */
+        uint32_t fg = (idx == A.feed_sel)
+                    ? (focused ? THEME_TEXT_ON_ACCENT : C_TITLE_T)
                     : (unread > 0 ? C_TEXT : FEEDS_DIM);
         text(FS_FEED, tx, y + (FEED_ROW_H - FS_FEED) / 2, shown, fg);
 
         if (cnt_w) {
             int cx = x + A.p1w - PAD - cnt_w;
-            /* small pill behind the count */
+            /* small accent pill behind the count → on-accent label */
             draw_rounded_rect(s, cx - 6, y + (FEED_ROW_H - 16) / 2,
                               cnt_w + 12, 16, 8, FEEDS_DOT);
-            text(FS_DATE, cx, y + (FEED_ROW_H - FS_DATE) / 2, cnt, C_TITLE_T);
+            text(FS_DATE, cx, y + (FEED_ROW_H - FS_DATE) / 2, cnt,
+                 THEME_TEXT_ON_ACCENT);
         }
     }
     draw_fill_rect(s, x + A.p1w, PANE_Y, DIV_W, pane_h(), FEEDS_DIV);
@@ -514,7 +521,8 @@ static void render_articles_pane(void)
         char shown[STR_TITLE];
         ellipsize(shown, sizeof(shown), FS_ART, title,
                   (x + A.p2w - PAD) - tx);
-        uint32_t fg = (idx == A.art_sel) ? C_TITLE_T
+        uint32_t fg = (idx == A.art_sel)
+                    ? (focused ? THEME_TEXT_ON_ACCENT : C_TITLE_T)
                     : (it->read ? FEEDS_DIM : C_TEXT);
         text(FS_ART, tx, y + 6, shown, fg);
 
