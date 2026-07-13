@@ -873,6 +873,36 @@ static void reader_scroll_by(int px)
     A.dirty = 1;
 }
 
+/* ── Top-bar app menu ─────────────────────────────────────────────────────
+ * Published once after the window exists; Lumen draws it for the focused
+ * window and delivers LUMEN_EV_MENU_INVOKE with the command id below. Every
+ * item routes to the same action a key already triggers. */
+enum { CMD_CLOSE = 1, CMD_REFRESH = 2, CMD_NEXT = 3, CMD_PREV = 4 };
+
+static void publish_menu(void)
+{
+    lumen_set_menu_t m;
+    glyph_menu_reset(&m, A.lwin->id);
+    int file = glyph_menu_add_col(&m, "File");
+    glyph_menu_add_item(&m, file, "Close", CMD_CLOSE);
+    int view = glyph_menu_add_col(&m, "View");
+    glyph_menu_add_item(&m, view, "Refresh", CMD_REFRESH);
+    glyph_menu_add_sep(&m, view);
+    glyph_menu_add_item(&m, view, "Next", CMD_NEXT);
+    glyph_menu_add_item(&m, view, "Previous", CMD_PREV);
+    lumen_window_set_menu(A.lwin, &m);
+}
+
+static void menu_invoke(uint32_t cmd)
+{
+    switch (cmd) {
+    case CMD_CLOSE:   A.done = 1;                 break;
+    case CMD_REFRESH: refresh_feed(A.feed_sel);   break;
+    case CMD_NEXT:    art_move(+1);               break;
+    case CMD_PREV:    art_move(-1);               break;
+    }
+}
+
 /* ── Keyboard ────────────────────────────────────────────────────────── */
 static void handle_key(char c)
 {
@@ -1042,6 +1072,8 @@ int main(int argc, char **argv)
     };
     layout_panes();                     /* size the three panes to fb_w        */
 
+    publish_menu();                     /* top-bar app menu (once per window)   */
+
     font_init();
 
     struct sigaction sa;
@@ -1083,6 +1115,8 @@ int main(int argc, char **argv)
                 handle_key((char)ev.key.keycode);
             if (ev.type == LUMEN_EV_MOUSE)
                 handle_mouse(&ev);
+            if (ev.type == LUMEN_EV_MENU_INVOKE)
+                menu_invoke(ev.menu.command);
         }
         render();
     }
